@@ -1,4 +1,3 @@
-
 using Microsoft.EntityFrameworkCore;
 using Recipes.Models;
 
@@ -15,5 +14,8 @@ public class RecipesContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<Recipe>()
+            .HasIndex(x => new { x.Name, x.CreatedOn })
+            .IsUnique();
     }
 }

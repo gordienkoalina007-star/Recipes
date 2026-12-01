@@ -1,91 +1,94 @@
 
 @page "/recipes/edit"
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.Data.Sqlite
 @using Recipes.Models
 @inject IDbContextFactory<Recipes.Data.RecipesContext> DbFactory
 @inject NavigationManager NavigationManager
 
 <PageTitle>Edit</PageTitle>
 
-<h1>Edit</h1>
-
-<h2>Recipe</h2>
-<hr />
+<h1>Редагувати рецепт</h1>
 
 @if (Recipe is null)
 {
-    <p><em>Loading...</em></p>
+    <p><em>Завантаження...</em></p>
 }
 else
 {
-    <div class="row">
-        <div class="col-md-4">
-            <EditForm method="post" Model="Recipe" OnValidSubmit="UpdateRecipe" FormName="edit" Enhance>
-                <DataAnnotationsValidator />
-                <ValidationSummary role="alert" />
-                <input type="hidden" name="Recipe.Id" value="@Recipe.Id" />
+    <EditForm Model="Recipe" OnValidSubmit="UpdateRecipe">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
 
-                <div class="mb-3">
-                    <label for="name" class="form-label">Name:</label>
-                    <InputText id="name" @bind-Value="Recipe.Name" class="form-control" />
-                    <ValidationMessage For="() => Recipe.Name" class="text-danger" />
-                </div>
+        @if (error is not null)
+        {
+            <div class="alert alert-danger">@error</div>
+        }
 
-                <div class="mb-3">
-                    <label for="description" class="form-label">Description:</label>
-                    <InputText id="description" @bind-Value="Recipe.Description" class="form-control" />
-                    <ValidationMessage For="() => Recipe.Description" class="text-danger" />
-                </div>
-
-                <div class="mb-3">
-                    <label for="ingredients" class="form-label">Ingredients:</label>
-                    <InputText id="ingredients" @bind-Value="Recipe.Ingredients" class="form-control" />
-                    <ValidationMessage For="() => Recipe.Ingredients" class="text-danger" />
-                </div>
-
-                <div class="mb-3">
-                    <label for="cookingtimeminutes" class="form-label">CookingTimeMinutes:</label>
-                    <InputNumber id="cookingtimeminutes" @bind-Value="Recipe.CookingTimeMinutes" class="form-control" />
-                    <ValidationMessage For="() => Recipe.CookingTimeMinutes" class="text-danger" />
-                </div>
-
-                <div class="mb-3">
-                    <label for="createdon" class="form-label">CreatedOn:</label>
-                    <InputDate id="createdon" @bind-Value="Recipe.CreatedOn" class="form-control" />
-                    <ValidationMessage For="() => Recipe.CreatedOn" class="text-danger" />
-                </div>
-
-                <div class="mb-3">
-                    <label for="difficulty" class="form-label">Difficulty:</label>
-                    <InputSelect id="difficulty" @bind-Value="Recipe.Difficulty" class="form-control">
-                        <option value="Easy">Легкий</option>
-                        <option value="Medium">Середній</option>
-                        <option value="Hard">Складний</option>
-                    </InputSelect>
-                    <ValidationMessage For="() => Recipe.Difficulty" class="text-danger" />
-                </div>
-
-                <button type="submit" class="btn btn-primary">Save</button>
-            </EditForm>
+        <div class="mb-3">
+            <label class="form-label">Назва рецепта:</label>
+            <InputText @bind-Value="Recipe.Name" class="form-control" />
+            <ValidationMessage For="() => Recipe.Name" class="text-danger" />
         </div>
-    </div>
-}
 
-<div>
-    <a href="/recipes">Back to List</a>
-</div>
+        <div class="mb-3">
+            <label class="form-label">Опис:</label>
+            <InputTextArea @bind-Value="Recipe.Description" class="form-control" />
+            <ValidationMessage For="() => Recipe.Description" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Інгредієнти:</label>
+            <InputTextArea @bind-Value="Recipe.Ingredients" class="form-control" />
+            <ValidationMessage For="() => Recipe.Ingredients" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Час приготування (хвилини):</label>
+            <InputNumber @bind-Value="Recipe.CookingTimeMinutes" class="form-control" />
+            <ValidationMessage For="() => Recipe.CookingTimeMinutes" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Дата створення:</label>
+            <InputDate @bind-Value="Recipe.CreatedOn" class="form-control" />
+            <ValidationMessage For="() => Recipe.CreatedOn" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Дата останнього приготування:</label>
+            <InputDate @bind-Value="Recipe.LastCookedOn" class="form-control" />
+            <ValidationMessage For="() => Recipe.LastCookedOn" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Складність:</label>
+            <InputSelect @bind-Value="Recipe.Difficulty" class="form-control">
+                @foreach (var difficulty in Enum.GetValues<RecipeDifficulty>())
+                {
+                    <option value="@difficulty">@difficulty</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Recipe.Difficulty" class="text-danger" />
+        </div>
+
+        <button type="submit" class="btn btn-primary">Зберегти</button>
+        <a href="/recipes" class="btn btn-secondary">Скасувати</a>
+    </EditForm>
+}
 
 @code {
     [SupplyParameterFromQuery]
     private int Id { get; set; }
 
-    [SupplyParameterFromForm]
     private Recipe? Recipe { get; set; }
+
+    private string? error;
 
     protected override async Task OnInitializedAsync()
     {
         using var context = DbFactory.CreateDbContext();
-        Recipe ??= await context.Recipes.FirstOrDefaultAsync(m => m.Id == Id);
+        Recipe = await context.Recipes.FirstOrDefaultAsync(r => r.Id == Id);
 
         if (Recipe is null)
         {
@@ -93,12 +96,22 @@ else
         }
     }
 
-    // To protect from overposting attacks, enable the specific properties you want to bind to.
-    // For more information, see https://learn.microsoft.com/aspnet/core/blazor/forms/#mitigate-overposting-attacks.
     private async Task UpdateRecipe()
     {
+        if (Recipe is null)
+            return;
+
+        error = null;
+
+        if (Recipe.LastCookedOn is DateOnly lastCooked &&
+            lastCooked < Recipe.CreatedOn)
+        {
+            error = "Дата останнього приготування не може передувати даті створення рецепта";
+            return;
+        }
+
         using var context = DbFactory.CreateDbContext();
-        context.Attach(Recipe!).State = EntityState.Modified;
+        context.Attach(Recipe).State = EntityState.Modified;
 
         try
         {
@@ -106,22 +119,22 @@ else
         }
         catch (DbUpdateConcurrencyException)
         {
-            if (!RecipeExists(Recipe!.Id))
+            if (!await context.Recipes.AnyAsync(r => r.Id == Recipe.Id))
             {
                 NavigationManager.NotFound();
+                return;
             }
-            else
-            {
-                throw;
-            }
+
+            throw;
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is SqliteException
+            { SqliteExtendedErrorCode: 2067 })
+        {
+            error = "Рецепт із такою назвою та датою створення вже існує";
+            return;
         }
 
         NavigationManager.NavigateTo("/recipes");
-    }
-
-    private bool RecipeExists(int id)
-    {
-        using var context = DbFactory.CreateDbContext();
-        return context.Recipes.Any(e => e.Id == id);
     }
 }

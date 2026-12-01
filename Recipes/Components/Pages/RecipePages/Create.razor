@@ -1,3 +1,4 @@
+@using Microsoft.Data.Sqlite
 @page "/recipes/create"
 @using Microsoft.EntityFrameworkCore
 @using Recipes.Models
@@ -15,6 +16,10 @@
         <EditForm method="post" Model="Recipe" OnValidSubmit="AddRecipe" FormName="create" Enhance>
             <DataAnnotationsValidator />
             <ValidationSummary class="text-danger" role="alert"/>
+            @if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
             <div class="mb-3">
                 <label for="name" class="form-label">Name:</label> 
                 <InputText id="name" @bind-Value="Recipe.Name" class="form-control" /> 
@@ -65,16 +70,32 @@
 
 @code {
     [SupplyParameterFromForm]
-    private Recipe Recipe { get; set; } = default!;
+    private Recipe Recipe  { get; set; } = default!;
+        private string? error;
 
     protected override void OnInitialized() => Recipe ??= new();
 
     // To protect from overposting attacks, see https://learn.microsoft.com/aspnet/core/blazor/forms/#mitigate-overposting-attacks.
     private async Task AddRecipe()
     {
+                if (Recipe.LastCookedOn is DateOnly lastCooked && lastCooked < Recipe.CreatedOn)
+        {
+            error = "Дата останнього приготування не може передувати даті створення рецепта";
+            return;
+        }
         using var context = DbFactory.CreateDbContext();
         context.Recipes.Add(Recipe);
-        await context.SaveChangesAsync();
+        try
+{
+    await context.SaveChangesAsync();
+}
+catch (DbUpdateException ex)
+    when (ex.InnerException is SqliteException
+    { SqliteExtendedErrorCode: 2067 })
+{
+    error = "Рецепт із такою назвою та датою створення вже існує";
+    return;
+}
         NavigationManager.NavigateTo("/recipes");
     }
 }
