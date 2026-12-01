@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Recipes.Data;
 using Recipes.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -5,6 +7,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddRazorComponents();
 
+builder.Services.AddDbContextFactory<RecipesContext>(o =>
+    o.UseSqlite("Data Source=recipes.db"));
+
+builder.Services.AddQuickGridEntityFrameworkAdapter();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
